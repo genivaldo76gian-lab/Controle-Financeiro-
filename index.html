@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controle Financeiro</title>
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--tx:#1d2433;--mut:#6b7280;--pri:#1f4e78;--ok:#15803d;--bad:#b91c1c;--bd:#e2e6ee}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--pri);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:20px;margin:0}nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:transparent;color:#fff;border:1px solid #ffffff55;padding:7px 14px;border-radius:6px;cursor:pointer}
+nav button.on{background:#fff;color:var(--pri);font-weight:600}
+main{max-width:1150px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.kpi small{color:var(--mut)}.kpi b{display:block;font-size:22px;margin-top:4px}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+label{font-size:12px;color:var(--mut);display:block;margin-bottom:3px}
+input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:7px;border:1px solid var(--bd);border-radius:6px;background:#fff}
+.btn{background:var(--pri);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer}.btn.sec{background:#e8ecf3;color:var(--tx)}.btn.red{background:var(--bad)}
+.btn.sm{padding:3px 8px;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left}th{background:#f0f3f8;position:sticky;top:0}
+td.r,th.r{text-align:right}.tbl{overflow:auto;max-height:520px}
+.tag{padding:2px 8px;border-radius:10px;font-size:12px;background:#e8ecf3}.tag.Pago{background:#dcfce7}.tag.Pendente{background:#fee2e2}.tag.Agendado{background:#fef3c7}
+.bar{height:10px;background:#e8ecf3;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.hide{display:none}h2{margin:0 0 10px;font-size:17px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>div{flex:1;min-width:130px}
+canvas{max-width:100%}
+.chips span{display:inline-block;background:#e8ecf3;border-radius:12px;padding:3px 10px;margin:3px;font-size:13px}.chips b{cursor:pointer;margin-left:6px;color:var(--bad)}
+</style></head><body>
+<header><h1>💰 Controle Financeiro</h1>
+<div class="row" style="align-items:center"><label style="color:#fff;margin:0">Mês</label><input type="month" id="mes" style="width:auto"></div>
+<nav id="nav"></nav></header>
+<main>
+<section id="p-resumo">
+ <div class="grid" id="kpis"></div><div style="height:14px"></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+  <div class="card"><h2>Receitas x Despesas (ano)</h2><canvas id="c1" width="520" height="260"></canvas></div>
+  <div class="card"><h2>Despesas por categoria</h2><canvas id="c2" width="520" height="260"></canvas></div>
+ </div>
+ <div class="card"><h2>Saldo por conta</h2><div id="contas"></div></div>
+ <div class="card"><h2>Próximos vencimentos (pendentes/agendados)</h2><div id="prox"></div></div>
+</section>
+<section id="p-lanc" class="hide">
+ <div class="card"><h2 id="ftitle">Novo lançamento</h2>
+ <form id="f"><div class="row">
+  <div><label>Tipo</label><select id="tipo"><option>Despesa</option><option>Receita</option><option>Transferência</option></select></div>
+  <div><label>Data</label><input type="date" id="data" required></div>
+  <div style="flex:2"><label>Descrição</label><input id="desc" required></div>
+  <div><label>Valor (R$)</label><input type="number" step="0.01" min="0.01" id="valor" required></div>
+ </div><div class="row" style="margin-top:8px">
+  <div id="dcat"><label>Categoria</label><select id="cat"></select></div>
+  <div><label id="lconta">Conta</label><select id="conta"></select></div>
+  <div id="ddest" class="hide"><label>Conta destino</label><select id="dest"></select></div>
+  <div><label>Forma de pagamento</label><select id="forma"></select></div>
+  <div><label>Status</label><select id="status"><option>Pago</option><option>Pendente</option><option>Agendado</option></select></div>
+ </div><div class="row" style="margin-top:8px">
+  <div><label>Repetição</label><select id="rep"><option value="0">Não repete</option><option value="m">Mensal (fixa)</option><option value="p">Parcelado</option></select></div>
+  <div><label>Nº de parcelas / meses</label><input type="number" id="npar" min="2" max="120" value="2" disabled></div>
+  <div style="flex:2"><label>Observação</label><input id="obs"></div>
+  <div style="flex:0 0 auto"><button class="btn" id="salvar">Adicionar</button> <button type="button" class="btn sec hide" id="cancel">Cancelar</button></div>
+ </div></form></div>
+ <div class="card"><div class="row">
+  <div style="flex:2"><label>Buscar</label><input id="q" placeholder="descrição, observação…"></div>
+  <div><label>Tipo</label><select id="ftipo"><option value="">Todos</option><option>Receita</option><option>Despesa</option><option>Transferência</option></select></div>
+  <div><label>Categoria</label><select id="fcat"></select></div>
+  <div><label>Conta</label><select id="fconta"></select></div>
+  <div><label>Status</label><select id="fstat"><option value="">Todos</option><option>Pago</option><option>Pendente</option><option>Agendado</option></select></div>
+  <div><label>Período</label><select id="fper"><option value="mes">Mês selecionado</option><option value="all">Tudo</option></select></div>
+ </div>
+ <div id="totfil" style="margin:10px 0;color:var(--mut)"></div>
+ <div class="tbl"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Conta</th><th>Pgto</th><th>Status</th><th class="r">Valor</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>
+</section>
+<section id="p-orc" class="hide">
+ <div class="card"><h2>Orçamento do mês</h2><p style="color:var(--mut);margin-top:0">Defina o valor orçado por categoria (vale para todos os meses). Meta de receita também incluída.</p>
+ <div class="tbl"><table><thead><tr><th>Categoria</th><th>Orçado</th><th>Realizado</th><th>Diferença</th><th style="width:25%">Uso</th></tr></thead><tbody id="orcb"></tbody></table></div></div>
+</section>
+<section id="p-inv" class="hide">
+ <div class="grid" id="invk"></div><div style="height:14px"></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+ <div class="card" style="margin:0"><h2>Novo ativo</h2><form id="fa"><div class="row">
+  <div style="flex:2"><label>Nome</label><input id="anome" required placeholder="Ex.: Tesouro Selic 2029, PETR4, BTC"></div>
+  <div><label>Tipo</label><select id="atipo"></select></div>
+  <div><label>Ticker/código</label><input id="aticker"></div>
+  <div><label>Preço atual (unit.)</label><input type="number" step="0.01" min="0" id="apreco" value="0"></div>
+  <div style="flex:0 0 auto"><button class="btn">Cadastrar</button></div></div></form></div>
+ <div class="card" style="margin:0"><h2>Alocação da carteira</h2><canvas id="c3" width="520" height="240"></canvas></div></div>
+ <div class="card" style="margin-top:14px"><h2>Nova operação</h2><form id="fo"><div class="row">
+  <div><label>Data</label><input type="date" id="odata" required></div>
+  <div style="flex:2"><label>Ativo</label><select id="oativo" required></select></div>
+  <div><label>Operação</label><select id="oop"><option>Compra</option><option>Venda</option><option>Provento</option></select></div>
+  <div><label id="lq">Quantidade</label><input type="number" step="any" min="0.00000001" id="oqtd" value="1" required></div>
+  <div><label id="lp">Preço unitário (R$)</label><input type="number" step="0.01" min="0" id="opreco" required></div>
+  <div><label>Taxas/IR (R$)</label><input type="number" step="0.01" min="0" id="otaxa" value="0"></div>
+ </div><div class="row" style="margin-top:8px">
+  <div><label>Movimentar conta</label><select id="oconta"></select></div>
+  <div style="flex:2"><label>Observação</label><input id="oobs"></div>
+  <div style="flex:0 0 auto"><button class="btn">Registrar</button></div></div></form></div>
+ <div class="card"><h2>Rendimento por período</h2>
+ <div class="row"><div><label>Período</label><select id="rper"><option value="mes">Mês selecionado</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Últimos 12 meses</option><option value="ano">Ano do mês selecionado</option><option value="tudo">Desde o início</option><option value="custom">Personalizado</option></select></div>
+ <div id="rcust" class="hide"><label>De</label><input type="date" id="rde"></div><div id="rcust2" class="hide"><label>Até</label><input type="date" id="rate"></div></div>
+ <div id="rinfo" style="color:var(--mut);margin:8px 0"></div><div class="grid" id="rkpi"></div>
+ <h2 style="margin-top:14px">Por ativo</h2><div class="tbl"><table><thead><tr><th>Ativo</th><th class="r">Valor inicial</th><th class="r">Aportes</th><th class="r">Resgates/vendas</th><th class="r">Proventos</th><th class="r">Valor final</th><th class="r">Rendimento</th><th class="r">Rentab. %</th></tr></thead><tbody id="rativ"></tbody></table></div>
+ <h2 style="margin-top:14px">Evolução mensal (12 meses)</h2><div class="tbl"><table><thead><tr><th>Mês</th><th class="r">Valor inicial</th><th class="r">Aportes líq.</th><th class="r">Proventos</th><th class="r">Valor final</th><th class="r">Rendimento</th><th class="r">Rentab. %</th></tr></thead><tbody id="rmes"></tbody></table></div>
+ <p style="color:var(--mut);font-size:12px;margin-bottom:0">Rendimento = valor final − valor inicial − aportes + resgates + proventos. A rentabilidade usa o método Dietz modificado (pondera os aportes pelo tempo no período). O valor em cada data usa a última cotação registrada até ela; atualize os preços atuais com frequência para um histórico fiel.</p></div>
+<div class="card"><h2>Carteira</h2><div class="tbl"><table><thead><tr><th>Ativo</th><th>Tipo</th><th class="r">Qtd</th><th class="r">Preço médio</th><th class="r">Custo</th><th>Preço atual</th><th class="r">Valor atual</th><th class="r">Resultado</th><th class="r">%</th><th class="r">Proventos</th><th class="r">% carteira</th><th></th></tr></thead><tbody id="cart"></tbody></table></div></div>
+ <div class="card"><h2>Histórico de operações</h2><div class="tbl"><table><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th class="r">Qtd</th><th class="r">Preço</th><th class="r">Taxas</th><th class="r">Total</th><th>Conta</th><th></th></tr></thead><tbody id="hist"></tbody></table></div></div>
+</section>
+<section id="p-cfg" class="hide">
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))" id="cfgs"></div>
+ <div class="card"><h2>Saldos iniciais das contas</h2><div id="saldoini"></div></div>
+ <div class="card"><h2>Dados</h2><div class="row" style="align-items:center">
+  <button class="btn" id="expcsv">Exportar CSV</button><button class="btn sec" id="expjson">Backup JSON</button>
+  <label class="btn sec" style="margin:0">Importar JSON<input type="file" id="impjson" accept=".json" class="hide"></label>
+  <button class="btn red" id="limpar">Apagar tudo</button></div></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY="fin_v1";
+const def={lanc:[],orc:{},recMeta:0,saldoIni:{},
+ contas:["Conta Corrente","Poupança","Cartão de Crédito","Carteira"],
+ catR:["Salário","Freelance","Investimentos","Aluguel recebido","Outras receitas"],
+ catD:["Moradia","Alimentação","Transporte","Saúde","Educação","Lazer","Contas (luz/água/internet)","Vestuário","Dívidas/Cartão","Outras despesas"],
+ inv:{ativos:[],ops:[]},formas:["PIX","Dinheiro","Débito","Crédito","Boleto","Transferência"]};
+let S=JSON.parse(localStorage.getItem(KEY)||"null")||JSON.parse(JSON.stringify(def));
+S.inv=S.inv||{ativos:[],ops:[]};
+S.inv.ativos.forEach(a=>{a.hist=a.hist||[{data:new Date().toISOString().slice(0,10),preco:a.preco||0}]});
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const brl=v=>(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hoje=new Date();const ym=d=>d.slice(0,7);
+$("mes").value=hoje.toISOString().slice(0,7);
+let editId=null;
+const tabs=[["resumo","Resumo"],["lanc","Lançamentos"],["orc","Orçamento"],["inv","Investimentos"],["cfg","Configurações"]];
+$("nav").innerHTML=tabs.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join("");
+function go(t){tabs.forEach(x=>$("p-"+x[0]).classList.toggle("hide",x[0]!=t));
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==t));render();}
+$("nav").onclick=e=>{if(e.target.dataset.t)go(e.target.dataset.t)};
+$("mes").onchange=render;
+const opts=(a,all)=>(all?`<option value="">${all}</option>`:"")+a.map(x=>`<option>${esc(x)}</option>`).join("");
+function fillSel(){
+ const t=$("tipo").value;
+ $("cat").innerHTML=opts(t=="Receita"?S.catR:S.catD);
+ $("dcat").classList.toggle("hide",t=="Transferência");
+ $("ddest").classList.toggle("hide",t!="Transferência");
+ $("lconta").textContent=t=="Transferência"?"Conta origem":"Conta";
+ $("conta").innerHTML=opts(S.contas);$("dest").innerHTML=opts(S.contas);
+ $("forma").innerHTML=opts(S.formas);
+ $("fcat").innerHTML=opts([...S.catR,...S.catD],"Todas");
+ $("fconta").innerHTML=opts(S.contas,"Todas");
+}
+$("tipo").onchange=()=>{fillSel()};
+$("rep").onchange=()=>{$("npar").disabled=$("rep").value=="0"};
+function addMonths(ds,n){const [y,m,d]=ds.split("-").map(Number);const dt=new Date(y,m-1+n,1);
+ const last=new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate();
+ return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(Math.min(d,last)).padStart(2,"0")}`}
+$("f").onsubmit=e=>{e.preventDefault();
+ const base={tipo:$("tipo").value,desc:$("desc").value.trim(),valor:+$("valor").value,
+  cat:$("tipo").value=="Transferência"?"":$("cat").value,conta:$("conta").value,
+  dest:$("tipo").value=="Transferência"?$("dest").value:"",forma:$("forma").value,status:$("status").value,obs:$("obs").value};
+ if(base.tipo=="Transferência"&&base.conta==base.dest){alert("Origem e destino devem ser diferentes.");return}
+ if(editId){const i=S.lanc.findIndex(x=>x.id==editId);S.lanc[i]={...S.lanc[i],...base,data:$("data").value};}
+ else{const rep=$("rep").value,n=rep=="0"?1:+$("npar").value;
+  for(let i=0;i<n;i++){S.lanc.push({...base,id:uid(),data:addMonths($("data").value,i),
+   desc:rep=="p"?`${base.desc} (${i+1}/${n})`:base.desc,
+   valor:rep=="p"?Math.round(base.valor/n*100)/100:base.valor,
+   status:i==0?base.status:(base.status=="Pago"?"Agendado":base.status)});}}
+ save();resetForm();render();};
+function resetForm(){editId=null;$("f").reset();$("data").value=hoje.toISOString().slice(0,10);fillSel();
+ $("npar").disabled=true;$("salvar").textContent="Adicionar";$("ftitle").textContent="Novo lançamento";$("cancel").classList.add("hide");
+ $("rep").disabled=false}
+$("cancel").onclick=resetForm;
+function edit(id){const x=S.lanc.find(l=>l.id==id);editId=id;
+ $("tipo").value=x.tipo;fillSel();$("data").value=x.data;$("desc").value=x.desc;$("valor").value=x.valor;
+ if(x.cat)$("cat").value=x.cat;$("conta").value=x.conta;if(x.dest)$("dest").value=x.dest;$("forma").value=x.forma;
+ $("status").value=x.status;$("obs").value=x.obs||"";$("rep").value="0";$("rep").disabled=true;$("npar").disabled=true;
+ $("salvar").textContent="Salvar alteração";$("ftitle").textContent="Editar lançamento";$("cancel").classList.remove("hide");scrollTo(0,0)}
+["q","ftipo","fcat","fconta","fstat","fper"].forEach(i=>$(i).oninput=renderLanc);
+function filtered(){const m=$("mes").value,q=$("q").value.toLowerCase();
+ return S.lanc.filter(l=>($("fper").value=="all"||ym(l.data)==m)&&(!$("ftipo").value||l.tipo==$("ftipo").value)
+ &&(!$("fcat").value||l.cat==$("fcat").value)&&(!$("fconta").value||l.conta==$("fconta").value||l.dest==$("fconta").value)
+ &&(!$("fstat").value||l.status==$("fstat").value)&&(!q||(l.desc+" "+(l.obs||"")).toLowerCase().includes(q)))
+ .sort((a,b)=>b.data.localeCompare(a.data))}
+const fd=d=>d.split("-").reverse().join("/");
+function renderLanc(){const L=filtered();
+ const r=L.filter(l=>l.tipo=="Receita").reduce((s,l)=>s+l.valor,0),d=L.filter(l=>l.tipo=="Despesa").reduce((s,l)=>s+l.valor,0);
+ $("totfil").innerHTML=`${L.length} lançamentos · Receitas <b class="pos">${brl(r)}</b> · Despesas <b class="neg">${brl(d)}</b> · Saldo <b class="${r-d>=0?"pos":"neg"}">${brl(r-d)}</b>`;
+ $("tb").innerHTML=L.map(l=>`<tr><td>${fd(l.data)}</td><td>${esc(l.desc)}${l.obs?`<br><small style="color:var(--mut)">${esc(l.obs)}</small>`:""}</td>
+ <td>${l.tipo=="Transferência"?"↔ Transferência":esc(l.cat)}</td><td>${esc(l.conta)}${l.dest?" → "+esc(l.dest):""}</td><td>${esc(l.forma)}</td>
+ <td><span class="tag ${l.status}" style="cursor:pointer" onclick="togg('${l.id}')" title="Alternar status">${l.status}</span></td>
+ <td class="r ${l.tipo=="Receita"?"pos":l.tipo=="Despesa"?"neg":""}">${l.tipo=="Despesa"?"-":""}${brl(l.valor)}</td>
+ <td style="white-space:nowrap"><button class="btn sm sec" onclick="edit('${l.id}')">✎</button> <button class="btn sm sec" onclick="dup('${l.id}')">⧉</button> <button class="btn sm red" onclick="del('${l.id}')">✕</button></td></tr>`).join("")||`<tr><td colspan=8 style="text-align:center;color:var(--mut)">Nenhum lançamento</td></tr>`}
+function togg(id){const l=S.lanc.find(x=>x.id==id);l.status=l.status=="Pago"?"Pendente":"Pago";save();render()}
+function del(id){if(confirm("Excluir lançamento?")){S.lanc=S.lanc.filter(x=>x.id!=id);save();render()}}
+function dup(id){const l=S.lanc.find(x=>x.id==id);S.lanc.push({...l,id:uid(),data:hoje.toISOString().slice(0,10),status:"Pendente"});save();render()}
+function sum(L,t){return L.filter(l=>l.tipo==t).reduce((s,l)=>s+l.valor,0)}
+function renderResumo(){const m=$("mes").value,L=S.lanc.filter(l=>ym(l.data)==m);
+ const r=sum(L,"Receita"),d=sum(L,"Despesa"),pd=sum(L.filter(l=>l.status!="Pago"),"Despesa"),pr=sum(L.filter(l=>l.status!="Pago"),"Receita");
+ const P=S.lanc.filter(l=>l.status=="Pago");const geral=sum(P,"Receita")-sum(P,"Despesa")+Object.values(S.saldoIni).reduce((a,b)=>a+b,0)+S.inv.ops.reduce((s,o)=>o.conta?s+(o.op=="Compra"?-opTotal(o):opTotal(o)):s,0);
+ const k=[["Receitas",brl(r),"pos"],["Despesas",brl(d),"neg"],["Saldo do mês",brl(r-d),r-d>=0?"pos":"neg"],["Taxa de poupança",r?((r-d)/r*100).toFixed(1)+"%":"–",""],
+ ["A pagar",brl(pd),"neg"],["A receber",brl(pr),"pos"],["Saldo geral (pago)",brl(geral),geral>=0?"pos":"neg"],["Investimentos (valor atual)",brl(invAtual()),""]];
+ $("kpis").innerHTML=k.map(x=>`<div class="card kpi" style="margin:0"><small>${x[0]}</small><b class="${x[2]}">${x[1]}</b></div>`).join("");
+ const y=m.slice(0,4),rs=[],ds=[];for(let i=1;i<=12;i++){const mm=`${y}-${String(i).padStart(2,"0")}`,A=S.lanc.filter(l=>ym(l.data)==mm);rs.push(sum(A,"Receita"));ds.push(sum(A,"Despesa"))}
+ bars($("c1"),["J","F","M","A","M","J","J","A","S","O","N","D"],[rs,ds],["#15803d","#b91c1c"]);
+ const bc={};L.filter(l=>l.tipo=="Despesa").forEach(l=>bc[l.cat]=(bc[l.cat]||0)+l.valor);pie($("c2"),bc);
+ $("contas").innerHTML=`<table>${S.contas.map(c=>`<tr><td>${esc(c)}</td><td class="r"><b class="${saldo(c)>=0?"pos":"neg"}">${brl(saldo(c))}</b></td></tr>`).join("")}</table>`;
+ const pr2=S.lanc.filter(l=>l.status!="Pago"&&l.tipo!="Transferência").sort((a,b)=>a.data.localeCompare(b.data)).slice(0,8);
+ $("prox").innerHTML=pr2.length?`<table>${pr2.map(l=>`<tr><td>${fd(l.data)}</td><td>${esc(l.desc)}</td><td>${l.tipo}</td><td class="r ${l.tipo=="Receita"?"pos":"neg"}">${brl(l.valor)}</td></tr>`).join("")}</table>`:"<span style='color:var(--mut)'>Nada pendente.</span>"}
+function saldo(c){let s=S.saldoIni[c]||0;S.lanc.filter(l=>l.status=="Pago").forEach(l=>{
+ if(l.tipo=="Receita"&&l.conta==c)s+=l.valor;if(l.tipo=="Despesa"&&l.conta==c)s-=l.valor;
+ if(l.tipo=="Transferência"){if(l.conta==c)s-=l.valor;if(l.dest==c)s+=l.valor}});S.inv.ops.forEach(o=>{if(o.conta==c)s+=o.op=="Compra"?-opTotal(o):opTotal(o)});return s}
+function bars(cv,lab,sets,cols){const g=cv.getContext("2d"),W=cv.width,H=cv.height;g.clearRect(0,0,W,H);
+ const mx=Math.max(1,...sets.flat()),bw=(W-50)/lab.length;g.font="11px sans-serif";g.fillStyle="#6b7280";g.fillText(brl(mx),0,10);
+ lab.forEach((l,i)=>{sets.forEach((s,j)=>{const h=s[i]/mx*(H-40);g.fillStyle=cols[j];g.fillRect(45+i*bw+j*bw/2.4+2,H-20-h,bw/2.4,h)});g.fillStyle="#6b7280";g.fillText(l,45+i*bw+bw/4,H-6)});
+ g.fillStyle=cols[0];g.fillRect(W-150,2,10,10);g.fillStyle="#333";g.fillText("Receitas",W-136,11);g.fillStyle=cols[1];g.fillRect(W-80,2,10,10);g.fillStyle="#333";g.fillText("Despesas",W-66,11)}
+function pie(cv,o){const g=cv.getContext("2d"),W=cv.width,H=cv.height;g.clearRect(0,0,W,H);const e=Object.entries(o).sort((a,b)=>b[1]-a[1]),t=e.reduce((s,x)=>s+x[1],0);
+ if(!t){g.fillStyle="#6b7280";g.fillText("Sem despesas no mês",20,30);return}
+ const C=["#1f4e78","#2e86c1","#17a589","#d4ac0d","#ca6f1e","#a93226","#8e44ad","#566573","#52be80","#ec7063"];let a=-Math.PI/2;
+ e.forEach(([k,v],i)=>{const s=v/t*2*Math.PI;g.fillStyle=C[i%10];g.beginPath();g.moveTo(120,H/2);g.arc(120,H/2,105,a,a+s);g.fill();a+=s;
+ g.fillRect(250,12+i*22,12,12);g.fillStyle="#333";g.font="12px sans-serif";g.fillText(`${k} ${(v/t*100).toFixed(0)}% · ${brl(v)}`,268,23+i*22)})}
+function renderOrc(){const m=$("mes").value,L=S.lanc.filter(l=>ym(l.data)==m&&l.tipo=="Despesa");
+ let tb=0,tr=0;const rows=S.catD.map(c=>{const real=L.filter(l=>l.cat==c).reduce((s,l)=>s+l.valor,0),b=S.orc[c]||0;tb+=b;tr+=real;const p=b?real/b:(real?2:0);
+ return `<tr><td>${esc(c)}</td><td><input type="number" min="0" step="10" value="${b}" data-c="${esc(c)}" style="width:110px"></td><td>${brl(real)}</td>
+ <td class="${b-real>=0?"pos":"neg"}">${brl(b-real)}</td><td><div class="bar"><i style="width:${Math.min(100,p*100)}%;background:${p>1?"#b91c1c":p>.8?"#d4ac0d":"#15803d"}"></i></div><small>${b?(p*100).toFixed(0)+"%":"sem meta"}</small></td></tr>`}).join("");
+ const rec=sum(S.lanc.filter(l=>ym(l.data)==m),"Receita");
+ $("orcb").innerHTML=rows+`<tr><th>TOTAL</th><th>${brl(tb)}</th><th>${brl(tr)}</th><th>${brl(tb-tr)}</th><th></th></tr>
+ <tr><td>Meta de receita</td><td><input type="number" id="rmeta" value="${S.recMeta}" style="width:110px"></td><td>${brl(rec)}</td><td class="${rec-S.recMeta>=0?"pos":"neg"}">${brl(rec-S.recMeta)}</td><td></td></tr>`;
+ $("orcb").querySelectorAll("input[data-c]").forEach(i=>i.onchange=()=>{S.orc[i.dataset.c]=+i.value;save();renderOrc()});
+ $("rmeta").onchange=e=>{S.recMeta=+e.target.value;save();renderOrc()}}
+function renderCfg(){const defs=[["contas","Contas"],["catR","Categorias de receita"],["catD","Categorias de despesa"],["formas","Formas de pagamento"]];
+ $("cfgs").innerHTML=defs.map(([k,n])=>`<div class="card"><h2>${n}</h2><div class="chips">${S[k].map((x,i)=>`<span>${esc(x)}<b onclick="rm('${k}',${i})">×</b></span>`).join("")}</div>
+ <div class="row" style="margin-top:8px"><input id="n_${k}" placeholder="Novo item"><button class="btn" style="flex:0" onclick="add('${k}')">+</button></div></div>`).join("");
+ $("saldoini").innerHTML=`<div class="row">${S.contas.map(c=>`<div><label>${esc(c)}</label><input type="number" step="0.01" value="${S.saldoIni[c]||0}" data-s="${esc(c)}"></div>`).join("")}</div>`;
+ $("saldoini").querySelectorAll("input").forEach(i=>i.onchange=()=>{S.saldoIni[i.dataset.s]=+i.value;save()})}
+function add(k){const v=$("n_"+k).value.trim();if(v&&!S[k].includes(v)){S[k].push(v);save();fillSel();renderCfg()}}
+function rm(k,i){if(confirm("Remover? Lançamentos existentes mantêm o nome.")){S[k].splice(i,1);save();fillSel();renderCfg()}}
+$("expcsv").onclick=()=>{const h=["Data","Tipo","Categoria","Descrição","Conta","Destino","Forma","Valor","Status","Obs"];
+ const rows=S.lanc.map(l=>[l.data,l.tipo,l.cat,l.desc,l.conta,l.dest,l.forma,String(l.valor).replace(".",","),l.status,l.obs||""].map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";"));
+ dl("\ufeff"+[h.join(";"),...rows].join("\n"),"lancamentos.csv","text/csv")};
+$("expjson").onclick=()=>dl(JSON.stringify(S),"backup_financeiro.json","application/json");
+$("impjson").onchange=e=>{const r=new FileReader();r.onload=()=>{try{S=JSON.parse(r.result);save();fillSel();render()}catch{alert("Arquivo inválido")}};r.readAsText(e.target.files[0])};
+$("limpar").onclick=()=>{if(confirm("Apagar TODOS os dados?")){S=JSON.parse(JSON.stringify(def));save();fillSel();render()}};
+function dl(c,n,t){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([c],{type:t}));a.download=n;a.click()}
+
+const TIPOS_INV=["Renda fixa","Tesouro Direto","Ações","FIIs","ETFs","Fundos","Cripto","Previdência","Exterior","Outros"];
+$("atipo").innerHTML=opts(TIPOS_INV);
+$("odata").value=hoje.toISOString().slice(0,10);
+$("oop").onchange=()=>{const p=$("oop").value=="Provento";$("lq").textContent=p?"Qtd (1 = valor total)":"Quantidade";$("lp").textContent=p?"Valor recebido (R$)":"Preço unitário (R$)"};
+$("fa").onsubmit=e=>{e.preventDefault();{const pr=+$("apreco").value||0;S.inv.ativos.push({id:uid(),nome:$("anome").value.trim(),tipo:$("atipo").value,ticker:$("aticker").value.trim(),preco:pr,hist:pr?[{data:hoje.toISOString().slice(0,10),preco:pr}]:[]});}
+ save();$("fa").reset();$("apreco").value=0;render()};
+$("fo").onsubmit=e=>{e.preventDefault();if(!$("oativo").value){alert("Cadastre um ativo primeiro.");return}
+ const o={id:uid(),data:$("odata").value,ativo:$("oativo").value,op:$("oop").value,qtd:+$("oqtd").value,preco:+$("opreco").value,taxa:+$("otaxa").value||0,conta:$("oconta").value,obs:$("oobs").value};
+ const pos=posicoes();const a=pos[o.ativo];
+ if(o.op=="Venda"&&(!a||a.qtd+1e-9<o.qtd)){alert("Quantidade de venda maior que a posição atual.");return}
+ S.inv.ops.push(o);
+ if(o.op=="Compra"){const at=S.inv.ativos.find(x=>x.id==o.ativo);if(at&&!at.preco)regPreco(at,o.preco)}
+ save();$("opreco").value="";$("otaxa").value=0;$("oobs").value="";render()};
+const opTotal=o=>o.op=="Compra"?o.qtd*o.preco+o.taxa:o.qtd*o.preco-o.taxa;
+function posicoes(){const P={};S.inv.ativos.forEach(a=>P[a.id]={a,qtd:0,custo:0,real:0,prov:0});
+ [...S.inv.ops].sort((x,y)=>x.data.localeCompare(y.data)).forEach(o=>{const p=P[o.ativo];if(!p)return;
+  if(o.op=="Compra"){p.qtd+=o.qtd;p.custo+=o.qtd*o.preco+o.taxa}
+  else if(o.op=="Venda"){const pm=p.qtd?p.custo/p.qtd:0;p.real+=o.qtd*o.preco-o.taxa-o.qtd*pm;p.custo-=o.qtd*pm;p.qtd-=o.qtd;if(p.qtd<1e-9){p.qtd=0;p.custo=0}}
+  else p.prov+=o.qtd*o.preco-o.taxa});return P}
+function invAtual(){const P=posicoes();return Object.values(P).reduce((s,p)=>s+p.qtd*p.a.preco,0)}
+function renderInv(){
+ $("oativo").innerHTML=S.inv.ativos.map(a=>`<option value="${a.id}">${esc(a.nome)}${a.ticker?" ("+esc(a.ticker)+")":""}</option>`).join("");
+ $("oconta").innerHTML=`<option value="">— Não movimentar conta —</option>`+S.contas.map(c=>`<option>${esc(c)}</option>`).join("");
+ const P=posicoes(),L=Object.values(P);
+ const val=L.reduce((s,p)=>s+p.qtd*p.a.preco,0),cus=L.reduce((s,p)=>s+p.custo,0),prov=L.reduce((s,p)=>s+p.prov,0),real=L.reduce((s,p)=>s+p.real,0);
+ const res=val-cus,tot=res+prov+real;
+ const k=[["Patrimônio investido",brl(val),""],["Custo da carteira",brl(cus),""],["Resultado não realizado",brl(res),res>=0?"pos":"neg"],["Rentabilidade",cus?(res/cus*100).toFixed(2)+"%":"–",res>=0?"pos":"neg"],["Proventos recebidos",brl(prov),"pos"],["Lucro realizado (vendas)",brl(real),real>=0?"pos":"neg"],["Retorno total",brl(tot),tot>=0?"pos":"neg"]];
+ $("invk").innerHTML=k.map(x=>`<div class="card kpi" style="margin:0"><small>${x[0]}</small><b class="${x[2]}">${x[1]}</b></div>`).join("");
+ $("cart").innerHTML=L.map(p=>{const v=p.qtd*p.a.preco,r=v-p.custo;return `<tr><td><b>${esc(p.a.nome)}</b><br><small style="color:var(--mut)">${esc(p.a.ticker)}</small></td><td>${esc(p.a.tipo)}</td>
+ <td class="r">${+p.qtd.toFixed(8)}</td><td class="r">${p.qtd?brl(p.custo/p.qtd):"–"}</td><td class="r">${brl(p.custo)}</td>
+ <td><input type="number" step="0.01" value="${p.a.preco}" style="width:100px" onchange="setPreco('${p.a.id}',this.value)"></td>
+ <td class="r">${brl(v)}</td><td class="r ${r>=0?"pos":"neg"}">${brl(r)}</td><td class="r ${r>=0?"pos":"neg"}">${p.custo?(r/p.custo*100).toFixed(2)+"%":"–"}</td>
+ <td class="r">${brl(p.prov)}</td><td class="r">${val?(v/val*100).toFixed(1)+"%":"–"}</td>
+ <td><button class="btn sm red" onclick="delAtivo('${p.a.id}')">✕</button></td></tr>`}).join("")||`<tr><td colspan=12 style="text-align:center;color:var(--mut)">Cadastre um ativo para começar</td></tr>`;
+ const al={};L.forEach(p=>{const v=p.qtd*p.a.preco;if(v>0)al[p.a.tipo]=(al[p.a.tipo]||0)+v});pie($("c3"),al);
+ const nome=id=>(S.inv.ativos.find(a=>a.id==id)||{nome:"(removido)"}).nome;
+ $("hist").innerHTML=[...S.inv.ops].sort((a,b)=>b.data.localeCompare(a.data)).map(o=>`<tr><td>${fd(o.data)}</td><td>${esc(nome(o.ativo))}</td><td><span class="tag">${o.op}</span></td><td class="r">${o.qtd}</td><td class="r">${brl(o.preco)}</td><td class="r">${brl(o.taxa)}</td>
+ <td class="r ${o.op=="Compra"?"neg":"pos"}">${o.op=="Compra"?"-":"+"}${brl(opTotal(o))}</td><td>${esc(o.conta||"–")}</td><td><button class="btn sm red" onclick="delOp('${o.id}')">✕</button></td></tr>`).join("")||`<tr><td colspan=9 style="text-align:center;color:var(--mut)">Sem operações</td></tr>`}
+function regPreco(a,v){v=+v||0;a.preco=v;const t=hoje.toISOString().slice(0,10);a.hist=a.hist||[];const e=a.hist.find(x=>x.data==t);if(e)e.preco=v;else a.hist.push({data:t,preco:v})}
+function setPreco(id,v){regPreco(S.inv.ativos.find(a=>a.id==id),v);save();render()}
+const addD=(ds,n)=>{const d=new Date(ds+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const diffD=(a,b)=>Math.round((new Date(b+"T00:00:00Z")-new Date(a+"T00:00:00Z"))/864e5);
+function priceAt(a,d){let best=null,bd="";(a.hist||[]).forEach(x=>{if(x.data<=d&&x.data>=bd){bd=x.data;best=x.preco}});
+ S.inv.ops.forEach(o=>{if(o.ativo==a.id&&o.op!="Provento"&&o.data<=d&&o.data>bd){bd=o.data;best=o.preco}});return best||0}
+function qtdAt(a,d){let q=0;S.inv.ops.forEach(o=>{if(o.ativo==a.id&&o.data<=d){if(o.op=="Compra")q+=o.qtd;else if(o.op=="Venda")q-=o.qtd}});return Math.max(0,q)}
+function calc(ini,fim,ativos){const r={vi:0,vf:0,ap:0,rs:0,pv:0,base:0};const dias=diffD(ini,fim)+1,d0=addD(ini,-1);
+ ativos.forEach(a=>{r.vi+=qtdAt(a,d0)*priceAt(a,d0);r.vf+=qtdAt(a,fim)*priceAt(a,fim)});
+ const ids=new Set(ativos.map(a=>a.id));
+ S.inv.ops.forEach(o=>{if(!ids.has(o.ativo)||o.data<ini||o.data>fim)return;const w=(diffD(o.data,fim)+1)/dias;
+  if(o.op=="Compra"){const f=o.qtd*o.preco+o.taxa;r.ap+=f;r.base+=f*w}
+  else if(o.op=="Venda"){const f=o.qtd*o.preco-o.taxa;r.rs+=f;r.base-=f*w}
+  else r.pv+=o.qtd*o.preco-o.taxa});
+ r.base+=r.vi;r.ganho=r.vf-r.vi-r.ap+r.rs+r.pv;r.rent=r.base>0?r.ganho/r.base:null;r.dias=dias;return r}
+const pc=v=>v==null?"–":(v*100).toFixed(2)+"%";
+const cl=v=>v>=0?"pos":"neg";
+function periodo(){const hj=hoje.toISOString().slice(0,10),m=$("mes").value,v=$("rper").value;let ini,fim=hj;
+ const [y,mo]=m.split("-");const ult=new Date(Date.UTC(+y,+mo,0)).toISOString().slice(0,10);
+ if(v=="mes"){ini=m+"-01";fim=ult<hj?ult:hj}
+ else if(v=="ano"){ini=y+"-01-01";const f=y+"-12-31";fim=f<hj?f:hj}
+ else if(v=="tudo"){ini=S.inv.ops.length?S.inv.ops.map(o=>o.data).sort()[0]:hj}
+ else if(v=="custom"){ini=$("rde").value||addD(hj,-30);fim=$("rate").value||hj}
+ else ini=addD(hj,-(+v)+1);
+ if(ini>fim)ini=fim;return[ini,fim]}
+function renderRend(){const c=$("rper").value=="custom";$("rcust").classList.toggle("hide",!c);$("rcust2").classList.toggle("hide",!c);
+ const [ini,fim]=periodo(),A=S.inv.ativos,r=calc(ini,fim,A);
+ $("rinfo").textContent=`Período: ${fd(ini)} a ${fd(fim)} (${r.dias} dias)`+(r.rent!=null&&r.dias>=30?` · Rentabilidade equivalente anual: ${pc(Math.pow(1+r.rent,365/r.dias)-1)}`:"");
+ const k=[["Valor inicial",brl(r.vi),""],["Aportes",brl(r.ap),""],["Resgates/vendas",brl(r.rs),""],["Proventos",brl(r.pv),"pos"],["Valor final",brl(r.vf),""],["Rendimento no período",brl(r.ganho),cl(r.ganho)],["Rentabilidade",pc(r.rent),r.rent>=0?"pos":"neg"]];
+ $("rkpi").innerHTML=k.map(x=>`<div class="card kpi" style="margin:0"><small>${x[0]}</small><b class="${x[2]}">${x[1]}</b></div>`).join("");
+ $("rativ").innerHTML=A.map(a=>[a,calc(ini,fim,[a])]).filter(([a,x])=>x.vi||x.vf||x.ap||x.rs||x.pv).map(([a,x])=>`<tr><td>${esc(a.nome)}</td><td class="r">${brl(x.vi)}</td><td class="r">${brl(x.ap)}</td><td class="r">${brl(x.rs)}</td><td class="r">${brl(x.pv)}</td><td class="r">${brl(x.vf)}</td><td class="r ${cl(x.ganho)}">${brl(x.ganho)}</td><td class="r ${cl(x.ganho)}">${pc(x.rent)}</td></tr>`).join("")||`<tr><td colspan=8 style="text-align:center;color:var(--mut)">Sem movimentação no período</td></tr>`;
+ const hj=hoje.toISOString().slice(0,10);let [y,mo]=fim.slice(0,7).split("-").map(Number);const rows=[];
+ for(let i=0;i<12;i++){const mm=`${y}-${String(mo).padStart(2,"0")}`,a=mm+"-01",u=new Date(Date.UTC(y,mo,0)).toISOString().slice(0,10),f=u<hj?u:hj;
+  if(a<=f){const x=calc(a,f,A);rows.push(`<tr><td>${String(mo).padStart(2,"0")}/${y}</td><td class="r">${brl(x.vi)}</td><td class="r">${brl(x.ap-x.rs)}</td><td class="r">${brl(x.pv)}</td><td class="r">${brl(x.vf)}</td><td class="r ${cl(x.ganho)}">${brl(x.ganho)}</td><td class="r ${cl(x.ganho)}">${pc(x.rent)}</td></tr>`)}
+  mo--;if(mo==0){mo=12;y--}}
+ $("rmes").innerHTML=rows.join("")}
+["rper","rde","rate"].forEach(i=>$(i).oninput=renderRend);
+function delOp(id){if(confirm("Excluir operação?")){S.inv.ops=S.inv.ops.filter(o=>o.id!=id);save();render()}}
+function delAtivo(id){if(confirm("Excluir ativo e todas as suas operações?")){S.inv.ativos=S.inv.ativos.filter(a=>a.id!=id);S.inv.ops=S.inv.ops.filter(o=>o.ativo!=id);save();render()}}
+function render(){renderResumo();renderLanc();renderOrc();renderInv();renderRend();renderCfg()}
+fillSel();resetForm();go("resumo");
+</script></body></html>
